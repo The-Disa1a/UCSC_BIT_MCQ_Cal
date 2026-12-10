@@ -19,11 +19,14 @@ const commentsText = document.getElementById("comments-text");
 const toastPopup = document.getElementById("toast-popup");
 const toastMessage = document.getElementById("toast-message");
 const layoutWrapper = document.getElementById("layout-wrapper");
-const mcqQuestionPanel = document.getElementById("mcq-question-panel");
+const paperSplitLayout = document.getElementById("paper-split-layout");
 const mcqPaperPanel = document.getElementById("mcq-paper-panel");
 const mcqPaperFrame = document.getElementById("mcq-paper-frame");
 const mcqPaperResize = document.getElementById("mcq-paper-resize");
+const mcqPaperMirrorButton = document.getElementById("mcq-paper-mirror");
 const getGradeBtn = document.getElementById("get-grade-btn");
+const SCORE_CACHE_KEY = "saved_paper_scores";
+const MCQ_PAPER_CACHE_NAME = "ucsc-bit-paper-files-v1";
 
 // Focus Mode DOM Elements
 const focusToggleBtn = document.getElementById("focus-toggle-btn");
@@ -79,12 +82,14 @@ let currentYearData = null;
 let mcqScoreResult = null;
 let mcqAnswerKeyComplete = false;
 let essayScoreResult = null;
-let hasEssayActivity = false;
 let isMultiGlobal = false;
 let paperActive = false; 
 let toastTimeout = null;
 let isEnhancementCourse = false;
 let isFocusMode = false;
+let mcqPaperLoadVersion = 0;
+let subjectDataLoadVersion = 0;
+let mcqPaperObjectUrl = null;
 
 // Timer State
 let timerMaxSeconds = 0;
@@ -100,11 +105,13 @@ async function init() {
   if (!papersData) return alert("Failed to load metadata!");
 
   semesterSelect.addEventListener("change", (e) => {
-    window.dispatchEvent(new CustomEvent("essay-paper-selection", { detail: null }));
-    hasEssayActivity = false;
-    essayScoreResult = null;
-    updateGradeButton();
-    if(e.target.value === "custom") {
+    subjectDataLoadVersion++;
+    resetPaperView();
+    subjectSelect.innerHTML = '<option value="" disabled selected>Select Subject</option>';
+    subjectSelect.classList.add("hidden");
+    yearSelect.innerHTML = '<option value="" disabled selected>Select Year/Name</option>';
+    yearSelect.classList.add("hidden");
+    if (e.target.value === "custom") {
         loadCustomPapersSubject();
     } else {
         populateSubjects(e.target.value);
@@ -112,16 +119,22 @@ async function init() {
   });
   
   subjectSelect.addEventListener("change", async (e) => {
-    window.dispatchEvent(new CustomEvent("essay-paper-selection", { detail: null }));
-    hasEssayActivity = false;
-    essayScoreResult = null;
-    updateGradeButton();
-    if(semesterSelect.value === "custom") {
+    const requestVersion = ++subjectDataLoadVersion;
+    const selectedSemester = semesterSelect.value;
+    const selectedSubject = e.target.value;
+    resetPaperView();
+    yearSelect.innerHTML = '<option value="" disabled selected>Select Year/Name</option>';
+    yearSelect.classList.add("hidden");
+    if (selectedSemester === "custom") {
         currentPaperData = getCustomPapers();
         populateYears();
         return;
     }
-    currentPaperData = await fetchPaperDetails(e.target.value);
+    const paperData = await fetchPaperDetails(selectedSubject);
+    if (requestVersion !== subjectDataLoadVersion
+      || selectedSemester !== semesterSelect.value
+      || selectedSubject !== subjectSelect.value) return;
+    currentPaperData = paperData;
     if (!currentPaperData) {
       yearSelect.classList.add("hidden");
       return alert("Failed to load subject data!");
@@ -130,17 +143,30 @@ async function init() {
   });
 
   yearSelect.addEventListener("change", (e) => {
-    const yearData = currentPaperData[e.target.value];
+    const yearData = currentPaperData && currentPaperData[e.target.value];
+    if (!yearData) {
+      resetPaperView({ clearPaperData: false });
+      return;
+    }
+    resetPaperView({ clearPaperData: false });
     currentYearData = yearData;
     mcqScoreResult = null;
     mcqAnswerKeyComplete = false;
     essayScoreResult = null;
-    hasEssayActivity = false;
-    renderQuestions(yearData);
     renderMcqPaper(yearData);
+    renderQuestions(yearData);
     updateGradeButton();
     const subjects = papersData[semesterSelect.value] || [];
     const selectedSubject = subjects.find(subject => subject.file === subjectSelect.value);
+    window.dispatchEvent(new CustomEvent("paper-cache-selection", {
+      detail: {
+        semester: semesterSelect.value,
+        subjectFile: subjectSelect.value,
+        subjectCode: selectedSubject && selectedSubject.code,
+        year: e.target.value,
+        yearData
+      }
+    }));
     const subjectSupportsEssay = selectedSubject
       && (selectedSubject.essay === true || selectedSubject.essay === "true");
     const essayPart = yearData && yearData.part_2;
@@ -162,6 +188,7 @@ async function init() {
         }
         : null
     }));
+    restoreSavedPaperScores(yearData);
   });
 
   questionsContainer.addEventListener("change", () => {
@@ -193,39 +220,17 @@ async function init() {
   });
 
   changePaperBtn.addEventListener("click", () => {
-    window.dispatchEvent(new CustomEvent("essay-paper-selection", { detail: null }));
-    paperActive = false;
-    currentYearData = null;
-    mcqScoreResult = null;
-    mcqAnswerKeyComplete = false;
-    essayScoreResult = null;
-    hasEssayActivity = false;
-    renderMcqPaper(null);
-    updateGradeButton();
+    resetPaperView({ clearPaperData: false });
     semesterSelect.disabled = false;
     subjectSelect.disabled = false;
     yearSelect.disabled = false;
     changePaperBtn.classList.add("hidden");
-    
-    questionsContainer.innerHTML = "";
-    questionsContainer.classList.add("hidden");
-    
-    actionContainer.classList.add("opacity-0", "translate-y-4");
-    setTimeout(() => actionContainer.classList.add("hidden"), 300);
-    
-    submitBtn.classList.add("hidden");
-    paperTypeBadge.classList.add("hidden");
-    commentsBox.classList.add("hidden");
     yearSelect.value = ""; 
-    stopTimer();
-    timerWrapper.classList.add("hidden");
-
-    if (isFocusMode) toggleFocusMode();
-    focusToggleBtn.classList.add("hidden");
   });
 
   retestBtn.addEventListener("click", () => {
     const yearData = currentPaperData[yearSelect.value];
+    removeSavedPaperScore("part1");
     renderQuestions(yearData); 
     
     resultsBox.classList.add("hidden");
@@ -237,9 +242,9 @@ async function init() {
     mcqScoreResult = null;
     mcqAnswerKeyComplete = false;
     essayScoreResult = null;
-    hasEssayActivity = false;
     window.dispatchEvent(new Event("essay-reset-results"));
     updateGradeButton();
+    restoreSavedPaperScores(yearData);
 
     // Auto Focus trigger specifically for Mobile on Retest
     if (window.innerWidth < 768 && !isFocusMode) {
@@ -271,13 +276,11 @@ async function init() {
   });
   window.addEventListener("essay-timer-start", startTimerOnFirstActivity);
   window.addEventListener("essay-timer-stop", stopTimer);
-  window.addEventListener("essay-part-activity", () => {
-    hasEssayActivity = true;
-    updateGradeButton();
-  });
   window.addEventListener("essay-results-ready", event => {
     essayScoreResult = Number(event.detail);
+    persistPaperScore("part2", essayScoreResult);
     updateGradeButton();
+    renderSavedScoreSummary();
   });
   window.addEventListener("essay-results-cleared", () => {
     essayScoreResult = null;
@@ -450,6 +453,7 @@ async function init() {
 
     const finalRoundedScore = parseFloat(totalScore.toFixed(2));
     mcqScoreResult = finalRoundedScore;
+    persistPaperScore("part1", finalRoundedScore);
     
     if (totalMarks === 100 && !yearData.part_2) {
         const gradeInfo = getGradeInfo(finalRoundedScore);
@@ -505,20 +509,13 @@ async function init() {
   mcqPaperResize.addEventListener("pointerdown", event => {
     if (window.innerWidth < 768 || mcqPaperPanel.classList.contains("hidden")) return;
     event.preventDefault();
-    const bounds = layoutWrapper.getBoundingClientRect();
-    const startSide = layoutWrapper.dataset.paperSide || "right";
+    const bounds = paperSplitLayout.getBoundingClientRect();
     mcqPaperResize.setPointerCapture(event.pointerId);
     const onMove = moveEvent => {
-      const ratio = Math.min(75, Math.max(25, (moveEvent.clientX - bounds.left) / bounds.width * 100));
-      layoutWrapper.dataset.paperSplit = String(ratio);
-      if (startSide === "right" && moveEvent.clientX < bounds.left + bounds.width * 0.35) {
-        layoutWrapper.dataset.paperSide = "left";
-        layoutWrapper.classList.add("mcq-paper-left");
-      } else if (startSide === "left" && moveEvent.clientX > bounds.left + bounds.width * 0.65) {
-        layoutWrapper.dataset.paperSide = "right";
-        layoutWrapper.classList.remove("mcq-paper-left");
-      }
-      layoutWrapper.style.gridTemplateColumns = `minmax(0, ${ratio}fr) 8px minmax(320px, ${100 - ratio}fr)`;
+      const side = paperSplitLayout.dataset.paperSide || "right";
+      const pointerRatio = (moveEvent.clientX - bounds.left) / bounds.width * 100;
+      const questionRatio = side === "right" ? pointerRatio : 100 - pointerRatio;
+      setMcqSplitRatio(questionRatio);
     };
     const stop = () => {
       window.removeEventListener("pointermove", onMove);
@@ -528,6 +525,10 @@ async function init() {
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", stop, { once: true });
     window.addEventListener("pointercancel", stop, { once: true });
+  });
+
+  mcqPaperMirrorButton.addEventListener("click", () => {
+    setMcqPaperSide(paperSplitLayout.dataset.paperSide === "left" ? "right" : "left");
   });
 
   document.getElementById("mcq-pdf-disabled").addEventListener("change", event => {
@@ -575,6 +576,42 @@ function toggleFocusMode() {
         focusToggleBtn.classList.replace("bg-red-100", "bg-indigo-100");
         focusToggleBtn.classList.replace("text-red-700", "text-indigo-700");
     }
+}
+
+function resetPaperView({ clearPaperData = true } = {}) {
+  window.dispatchEvent(new CustomEvent("essay-paper-selection", { detail: null }));
+  window.dispatchEvent(new CustomEvent("paper-cache-selection", { detail: null }));
+  window.dispatchEvent(new Event("essay-reset-results"));
+
+  if (clearPaperData) currentPaperData = null;
+  currentYearData = null;
+  mcqScoreResult = null;
+  mcqAnswerKeyComplete = false;
+  essayScoreResult = null;
+  paperActive = false;
+
+  renderMcqPaper(null);
+  questionsContainer.replaceChildren();
+  questionsContainer.classList.add("hidden");
+  resultsBox.classList.add("hidden");
+  gradeDisplay.classList.add("hidden");
+  scoreDisplay.textContent = "";
+  commentsBox.classList.add("hidden");
+  paperTypeBadge.classList.add("hidden");
+  overviewContent.classList.add("hidden");
+  submitBtn.classList.add("hidden");
+  getGradeBtn.classList.add("hidden");
+  changePaperBtn.classList.add("hidden");
+  actionContainer.classList.add("hidden", "opacity-0", "translate-y-4");
+
+  timerMaxSeconds = 0;
+  timerSeconds = 0;
+  hasTimerStartedOnce = false;
+  stopTimer();
+  timerWrapper.classList.add("hidden");
+
+  if (isFocusMode) toggleFocusMode();
+  focusToggleBtn.classList.add("hidden");
 }
 
 function getCustomPapers() {
@@ -793,42 +830,192 @@ function renderMcqPaper(yearData) {
     mcqPaperPanel.classList.toggle("hidden", !showViewer);
     mcqPaperResize.classList.toggle("hidden", !showViewer);
     if (!showViewer) {
+        mcqPaperLoadVersion++;
+        if (mcqPaperObjectUrl) URL.revokeObjectURL(mcqPaperObjectUrl);
+        mcqPaperObjectUrl = null;
         mcqPaperFrame.removeAttribute("src");
-        layoutWrapper.classList.remove("mcq-paper-active", "mcq-paper-left");
-        layoutWrapper.style.gridTemplateColumns = "";
-        delete layoutWrapper.dataset.paperSplit;
-        delete layoutWrapper.dataset.paperSide;
-        mcqQuestionPanel.style.gridColumn = "";
+        delete mcqPaperFrame.dataset.sourceUrl;
+        paperSplitLayout.classList.remove("mcq-split-active", "mcq-paper-left");
+        paperSplitLayout.style.gridTemplateColumns = "";
+        delete paperSplitLayout.dataset.paperSplit;
+        delete paperSplitLayout.dataset.paperSide;
         return;
     }
 
     const segments = paperPath.replace(/^public[\\/]/i, "").split(/[\\/]/);
     if (segments.some(segment => !segment || segment === "." || segment === "..")) {
+        mcqPaperLoadVersion++;
+        if (mcqPaperObjectUrl) URL.revokeObjectURL(mcqPaperObjectUrl);
+        mcqPaperObjectUrl = null;
+        mcqPaperFrame.removeAttribute("src");
+        delete mcqPaperFrame.dataset.sourceUrl;
+        mcqPaperPanel.classList.add("hidden");
+        mcqPaperResize.classList.add("hidden");
         showToastMessage("The MCQ question paper path is invalid.");
         return;
     }
     const paperUrl = `${import.meta.env.BASE_URL}${segments.map(encodeURIComponent).join("/")}`;
-    if (mcqPaperFrame.getAttribute("src") !== paperUrl) {
-        mcqPaperFrame.src = paperUrl;
+    if (mcqPaperFrame.dataset.sourceUrl !== paperUrl) {
+        mcqPaperFrame.dataset.sourceUrl = paperUrl;
+        loadMcqPaper(paperUrl);
     }
-    layoutWrapper.classList.add("mcq-paper-active");
-    layoutWrapper.classList.remove("mcq-paper-left");
-    layoutWrapper.dataset.paperSide = "right";
-    layoutWrapper.dataset.paperSplit = "56";
-    layoutWrapper.style.gridTemplateColumns = "minmax(0, 56fr) 8px minmax(320px, 44fr)";
+    paperSplitLayout.classList.add("mcq-split-active");
+    setMcqPaperSide("right");
+    setMcqSplitRatio(56);
+}
+
+async function loadMcqPaper(paperUrl) {
+  const loadVersion = ++mcqPaperLoadVersion;
+  if (mcqPaperObjectUrl) URL.revokeObjectURL(mcqPaperObjectUrl);
+  mcqPaperObjectUrl = null;
+  try {
+    let cache = null;
+    let response = null;
+    if ("caches" in window) {
+      try {
+        cache = await window.caches.open(MCQ_PAPER_CACHE_NAME);
+        response = await cache.match(paperUrl);
+      } catch (error) {
+        showToastMessage(`The selected paper cache could not be read: ${error.message}`);
+      }
+    }
+    if (!response) {
+      response = await fetch(paperUrl, { cache: "no-cache" });
+      if (!response.ok) {
+        throw new Error(`The paper request returned ${response.status} ${response.statusText}.`);
+      }
+      if (cache) {
+        try {
+          await cache.put(paperUrl, response.clone());
+        } catch (error) {
+          showToastMessage(`The paper opened but could not be cached: ${error.message}`);
+        }
+      }
+    }
+    const blob = await response.blob();
+    if (loadVersion !== mcqPaperLoadVersion) return;
+    mcqPaperObjectUrl = URL.createObjectURL(blob);
+    mcqPaperFrame.src = mcqPaperObjectUrl;
+  } catch (error) {
+    if (loadVersion === mcqPaperLoadVersion) {
+      mcqPaperFrame.removeAttribute("src");
+      showToastMessage(`Could not open the MCQ question paper: ${error.message}`);
+    }
+  }
 }
 
 function updateGradeButton() {
     const hasDualExam = Boolean(currentYearData && currentYearData.part_1 && currentYearData.part_2);
-    const hasMcqAttempt = Boolean(questionsContainer.querySelector('input:checked'));
     const showButton = hasDualExam
-      && hasMcqAttempt
-      && hasEssayActivity
       && mcqAnswerKeyComplete
       && mcqScoreResult !== null
       && essayScoreResult !== null;
     getGradeBtn.classList.toggle("hidden", !showButton);
     getGradeBtn.disabled = false;
+}
+
+function setMcqPaperSide(side) {
+  paperSplitLayout.dataset.paperSide = side;
+  paperSplitLayout.classList.toggle("mcq-paper-left", side === "left");
+  mcqPaperMirrorButton.setAttribute("aria-label", `Move paper to ${side === "left" ? "right" : "left"} side`);
+  mcqPaperMirrorButton.title = `Move paper to ${side === "left" ? "right" : "left"} side`;
+  setMcqSplitRatio(Number(paperSplitLayout.dataset.paperSplit || "56"));
+}
+
+function setMcqSplitRatio(questionRatio) {
+  const ratio = Math.min(75, Math.max(25, questionRatio));
+  const paperRatio = 100 - ratio;
+  paperSplitLayout.dataset.paperSplit = String(ratio);
+  paperSplitLayout.style.gridTemplateColumns = paperSplitLayout.dataset.paperSide === "left"
+    ? `minmax(320px, ${paperRatio}fr) 8px minmax(0, ${ratio}fr)`
+    : `minmax(0, ${ratio}fr) 8px minmax(320px, ${paperRatio}fr)`;
+}
+
+function getScoreCache() {
+  try {
+    const scores = JSON.parse(localStorage.getItem(SCORE_CACHE_KEY) || "{}");
+    return scores && typeof scores === "object" && !Array.isArray(scores) ? scores : {};
+  } catch (error) {
+    showToastMessage(`Saved scores could not be read: ${error.message}`);
+    return {};
+  }
+}
+
+function getCurrentScoreKey() {
+  if (!semesterSelect.value || !subjectSelect.value || !yearSelect.value) return null;
+  return [semesterSelect.value, subjectSelect.value, yearSelect.value].join("|");
+}
+
+function persistPaperScore(part, score) {
+  const key = getCurrentScoreKey();
+  if (!key) return;
+  const roundedScore = Math.round(Number(score));
+  if (!Number.isInteger(roundedScore) || roundedScore < 0) {
+    showToastMessage("The score could not be saved because it was invalid.");
+    return;
+  }
+  try {
+    const scores = getScoreCache();
+    scores[key] = { ...(scores[key] || {}), [part]: roundedScore };
+    localStorage.setItem(SCORE_CACHE_KEY, JSON.stringify(scores));
+  } catch (error) {
+    showToastMessage(`Score could not be saved: ${error.message}`);
+  }
+}
+
+function removeSavedPaperScore(part) {
+  const key = getCurrentScoreKey();
+  if (!key) return;
+  try {
+    const scores = getScoreCache();
+    if (!scores[key]) return;
+    delete scores[key][part];
+    if (!Object.keys(scores[key]).length) delete scores[key];
+    localStorage.setItem(SCORE_CACHE_KEY, JSON.stringify(scores));
+  } catch (error) {
+    showToastMessage(`Saved score could not be cleared: ${error.message}`);
+  }
+}
+
+function restoreSavedPaperScores(yearData) {
+  const key = getCurrentScoreKey();
+  const scores = key ? getScoreCache()[key] : null;
+  mcqScoreResult = scores && Number.isInteger(scores.part1) ? scores.part1 : null;
+  essayScoreResult = scores && Number.isInteger(scores.part2) ? scores.part2 : null;
+  const part1 = getPart1Data(yearData);
+  const totalQuestions = Number(part1 && part1.qcount);
+  const correctAnswers = part1 && part1.questions ? part1.questions : {};
+  mcqAnswerKeyComplete = Number.isInteger(totalQuestions) && totalQuestions > 0
+    && Array.from({ length: totalQuestions }, (_, index) => correctAnswers[String(index + 1)])
+      .every(answers => Array.isArray(answers) && answers.length > 0);
+  renderSavedScoreSummary();
+  updateGradeButton();
+}
+
+function renderSavedScoreSummary() {
+  const hasMcqScore = mcqScoreResult !== null;
+  const hasEssayScore = essayScoreResult !== null;
+  if (!hasMcqScore && !hasEssayScore) return;
+
+  actionContainer.classList.remove("hidden", "opacity-0", "translate-y-4");
+  actionContainer.classList.add("opacity-100", "translate-y-0");
+  resultsBox.classList.remove("hidden");
+  if (currentYearData && currentYearData.part_2 && hasMcqScore && hasEssayScore) {
+    const combinedScore = mcqScoreResult + essayScoreResult;
+    const gradeInfo = getGradeInfo(combinedScore);
+    gradeDisplay.classList.remove("hidden");
+    gradeDisplay.textContent = gradeInfo.letter;
+    gradeDisplay.className = `text-7xl font-black mt-2 drop-shadow-sm ${gradeInfo.color}`;
+    scoreDisplay.textContent = `${combinedScore}% (saved: MCQ ${mcqScoreResult} + essay ${essayScoreResult})`;
+  } else {
+    gradeDisplay.classList.add("hidden");
+    const savedParts = [
+      hasMcqScore ? `Part 1: ${mcqScoreResult}` : null,
+      hasEssayScore ? `Part 2: ${essayScoreResult}` : null
+    ].filter(Boolean);
+    scoreDisplay.textContent = `Saved score${savedParts.length > 1 ? "s" : ""} — ${savedParts.join(" · ")}`;
+  }
+  scoreContainer.className = "text-xl text-gray-600 mt-2 font-medium";
 }
 
 function startTimerOnFirstActivity() {

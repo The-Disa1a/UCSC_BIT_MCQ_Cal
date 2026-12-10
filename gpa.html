@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Estimate UCSC BIT progression, DIT/HDIT awards, degree eligibility, GPA and class using the 2025 handbook." />
+    <title>GPA Calculator 2025 | UCSC BIT Exam Helper</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎓</text></svg>">
+    <link rel="stylesheet" href="/src/style.css">
+  </head>
+  <body class="min-h-screen bg-gray-50 font-sans text-gray-800">
+    <header class="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-5 py-5 sm:px-8">
+      <a href="./index.html" class="font-bold tracking-tight text-gray-900">UCSC BIT <span class="text-indigo-600">Exam Helper</span></a>
+      <nav class="flex items-center gap-4 text-sm">
+        <a href="./index.html" class="font-medium text-indigo-700 underline hover:text-indigo-900">Home</a>
+        <a href="./exam.html" class="font-medium text-indigo-700 underline hover:text-indigo-900">Exam tool</a>
+      </nav>
+    </header>
+
+    <main class="mx-auto max-w-6xl px-5 pb-16 sm:px-8">
+      <section class="rounded-2xl border bg-white p-5 shadow-sm sm:p-8">
+        <p class="text-sm font-bold uppercase tracking-wide text-indigo-600">UCSC BIT · 2025 Handbook</p>
+        <h1 class="mt-2 text-3xl font-black tracking-tight text-gray-950 sm:text-4xl">GPA Calculator 2025</h1>
+        <p class="mt-3 max-w-3xl leading-7 text-gray-600">Enter your marks to estimate Level I/II progression, DIT and HDIT eligibility, degree eligibility, and a possible class. All calculations run locally in your browser; your grades are not uploaded or saved.</p>
+        <p class="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm leading-6 text-amber-950"><strong>Important:</strong> This is an estimate based on the 2025 BIT Handbook, not an official result. Confirm your transcript, repeat history, lateral-entry status and current University by-laws with UCSC. Handbook sections 5.4–5.5 and 6.2–7.5 (PDF pages 71–75 and 82–88) define the rules used here.</p>
+      </section>
+
+      <section class="mt-6 rounded-2xl border bg-white p-5 shadow-sm sm:p-6" aria-labelledby="summary-heading">
+        <h2 id="summary-heading" class="text-xl font-bold text-gray-950">Your results</h2>
+        <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <article class="rounded-xl border bg-gray-50 p-4"><h3 class="text-xs font-bold uppercase tracking-wide text-gray-500">Overall GPA</h3><p id="gpa-overall" class="mt-1 text-2xl font-black text-gray-900">—</p><p id="gpa-credit-progress" class="mt-1 text-xs text-gray-500">Enter course results below.</p></article>
+          <article class="rounded-xl border bg-gray-50 p-4"><h3 class="text-xs font-bold uppercase tracking-wide text-gray-500">Overall class GPA</h3><p id="gpa-class" class="mt-1 text-2xl font-black text-gray-900">—</p><p class="mt-1 text-xs text-gray-500">Repeated-pass grades are capped at C (2.00) for this estimate.</p></article>
+          <article class="rounded-xl border bg-gray-50 p-4"><h3 class="text-xs font-bold uppercase tracking-wide text-gray-500">Level I / DIT</h3><p id="gpa-dit" class="mt-1 text-sm font-bold text-gray-900">Enter results</p></article>
+          <article class="rounded-xl border bg-gray-50 p-4"><h3 class="text-xs font-bold uppercase tracking-wide text-gray-500">Level II / HDIT</h3><p id="gpa-hdit" class="mt-1 text-sm font-bold text-gray-900">Enter results</p></article>
+        </div>
+        <div class="mt-3 grid gap-3 md:grid-cols-2">
+          <article class="rounded-xl border bg-gray-50 p-4"><h3 class="text-sm font-bold text-gray-900">Progression to the next level</h3><div id="gpa-progression" class="mt-2 space-y-2 text-sm text-gray-700"></div></article>
+          <article class="rounded-xl border bg-gray-50 p-4"><h3 class="text-sm font-bold text-gray-900">BIT degree and class</h3><p id="gpa-degree" class="mt-2 text-sm text-gray-700">Enter all course results to evaluate degree eligibility.</p><p id="gpa-class-award" class="mt-2 text-sm text-gray-700"></p></article>
+        </div>
+      </section>
+
+      <section class="mt-6 rounded-2xl border bg-white p-5 shadow-sm sm:p-6" aria-labelledby="class-timing-heading">
+        <h2 id="class-timing-heading" class="text-lg font-bold text-gray-950">Class-award timing</h2>
+        <p class="mt-1 text-sm leading-6 text-gray-600">The handbook also limits the time allowed to qualify for a class. Add years to check the time condition; leave them blank for a GPA-only estimate.</p>
+        <div class="mt-4 grid gap-4 sm:grid-cols-3">
+          <label class="text-sm font-semibold text-gray-700">Entry route
+            <select id="gpa-entry-route" class="mt-1 w-full rounded-lg border bg-white p-2.5 font-normal">
+              <option value="regular">Regular entry (6 years)</option>
+              <option value="level2">Lateral entry to Level II (4 years)</option>
+              <option value="level3">Lateral entry to Level III (2 years)</option>
+            </select>
+          </label>
+          <label class="text-sm font-semibold text-gray-700">First registration year
+            <input id="gpa-start-year" type="number" min="1990" max="2100" inputmode="numeric" class="mt-1 w-full rounded-lg border p-2.5 font-normal" placeholder="e.g. 2020">
+          </label>
+          <label class="text-sm font-semibold text-gray-700">Completion year
+            <input id="gpa-completion-year" type="number" min="1990" max="2100" inputmode="numeric" class="mt-1 w-full rounded-lg border p-2.5 font-normal" placeholder="e.g. 2025">
+          </label>
+        </div>
+      </section>
+
+      <section class="mt-6 rounded-2xl border bg-white p-5 shadow-sm sm:p-6" aria-labelledby="level1-heading">
+        <div class="flex flex-wrap items-end justify-between gap-2">
+          <div><h2 id="level1-heading" class="text-xl font-bold text-gray-950">Level I</h2><p class="mt-1 text-sm text-gray-600">All Level I courses are compulsory.</p></div>
+          <p id="level1-summary" class="text-sm font-semibold text-indigo-700"></p>
+        </div>
+        <div class="mt-4 overflow-x-auto"><table class="w-full min-w-[720px] text-left text-sm"><thead class="border-b text-xs uppercase text-gray-500"><tr><th class="py-2 pr-3">Course</th><th class="py-2 pr-3">Sem.</th><th class="py-2 pr-3">GPA credits</th><th class="py-2 pr-3">Marks / result</th><th class="py-2">Course history</th></tr></thead><tbody id="gpa-courses-level1"></tbody></table></div>
+      </section>
+
+      <section class="mt-6 rounded-2xl border bg-white p-5 shadow-sm sm:p-6" aria-labelledby="level2-heading">
+        <div class="flex flex-wrap items-end justify-between gap-2">
+          <div><h2 id="level2-heading" class="text-xl font-bold text-gray-950">Level II</h2><p class="mt-1 text-sm text-gray-600">All Level II courses are compulsory.</p></div>
+          <p id="level2-summary" class="text-sm font-semibold text-indigo-700"></p>
+        </div>
+        <div class="mt-4 overflow-x-auto"><table class="w-full min-w-[720px] text-left text-sm"><thead class="border-b text-xs uppercase text-gray-500"><tr><th class="py-2 pr-3">Course</th><th class="py-2 pr-3">Sem.</th><th class="py-2 pr-3">GPA credits</th><th class="py-2 pr-3">Marks / result</th><th class="py-2">Course history</th></tr></thead><tbody id="gpa-courses-level2"></tbody></table></div>
+      </section>
+
+      <section class="mt-6 rounded-2xl border bg-white p-5 shadow-sm sm:p-6" aria-labelledby="level3-heading">
+        <div class="flex flex-wrap items-end justify-between gap-2">
+          <div><h2 id="level3-heading" class="text-xl font-bold text-gray-950">Level III</h2><p class="mt-1 text-sm text-gray-600">All compulsory courses plus one 3-credit optional course are included.</p></div>
+          <p id="level3-summary" class="text-sm font-semibold text-indigo-700"></p>
+        </div>
+        <label class="mt-4 block max-w-md text-sm font-semibold text-gray-700">Optional course counted toward GPA
+          <select id="gpa-selected-optional" class="mt-1 w-full rounded-lg border bg-white p-2.5 font-normal">
+            <option value="IT5506">IT5506 — Mathematics for Computing II</option>
+            <option value="IT6506">IT6506 — e-Business Technologies</option>
+          </select>
+        </label>
+        <div class="mt-4 overflow-x-auto"><table class="w-full min-w-[720px] text-left text-sm"><thead class="border-b text-xs uppercase text-gray-500"><tr><th class="py-2 pr-3">Course</th><th class="py-2 pr-3">Sem.</th><th class="py-2 pr-3">GPA credits</th><th class="py-2 pr-3">Marks / result</th><th class="py-2">Course history</th></tr></thead><tbody id="gpa-courses-level3"></tbody></table></div>
+      </section>
+
+      <section class="mt-6 rounded-2xl border bg-white p-5 shadow-sm sm:p-6" aria-labelledby="rules-heading">
+        <h2 id="rules-heading" class="text-xl font-bold text-gray-950">Rules applied from the 2025 handbook</h2>
+        <div class="mt-4 grid gap-4 md:grid-cols-2">
+          <div class="rounded-lg bg-gray-50 p-4"><h3 class="font-bold text-gray-900">Grades and GPA</h3><p class="mt-2 text-sm leading-6 text-gray-700">GPA = sum of (grade point × GPA credits) ÷ GPA credits. EN enhancement courses do not contribute to GPA. Grades are rounded to two decimals.</p><div id="gpa-grade-scale" class="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-gray-600 sm:grid-cols-3"></div></div>
+          <div class="rounded-lg bg-gray-50 p-4"><h3 class="font-bold text-gray-900">Repeats</h3><ul class="mt-2 list-disc space-y-1 pl-5 text-sm leading-6 text-gray-700"><li>A GPA course with grade C or above cannot be re-sat; an enhancement course cannot be re-sat after PASS.</li><li>If a repeated GPA course is passed, the marks counted for class determination are capped at grade C (2.00 GPV), unless the Senate decides otherwise.</li><li>Tick “Passed on a repeat” only when the earlier attempt was below C. This calculator uses the entered mark for the general GPA and applies the C cap to its class-GPA estimate.</li></ul></div>
+          <div class="rounded-lg bg-gray-50 p-4"><h3 class="font-bold text-gray-900">Progression</h3><p class="mt-2 text-sm leading-6 text-gray-700">Proceeding from Level I to II or Level II to III requires level GPA ≥ 2.00, at least 20 GPA credits with GPV ≥ 2.00, PASS in every enhancement course, and no GPA course below GPV 1.00. D (1.00) meets the last condition; E, absence or no registration does not.</p></div>
+          <div class="rounded-lg bg-gray-50 p-4"><h3 class="font-bold text-gray-900">Diplomas and degree</h3><p class="mt-2 text-sm leading-6 text-gray-700">DIT requires C or above in all Level I GPA courses and PASS in its enhancement course. HDIT requires the same in Level II and DIT. The BIT degree requires at least 90 GPA credits (30 from each level), cumulative GPA ≥ 2.00, at least 20 credits at GPV ≥ 2.00 in each level, project grade C or above, no course below D, and PASS in every enhancement course.</p></div>
+          <div class="rounded-lg bg-gray-50 p-4 md:col-span-2"><h3 class="font-bold text-gray-900">Class and medals</h3><p class="mt-2 text-sm leading-6 text-gray-700">Class GPA thresholds: First Class ≥ 3.70; Second Class (Upper Division) ≥ 3.30; Second Class (Lower Division) ≥ 3.00. Class awards also require degree eligibility and completion within six consecutive academic years (regular entry), four years (Level II lateral entry), or two years (Level III lateral entry). The V.K. Samaranayake Memorial Medal requires the highest class GPA among first-class graduates, first-attempt graduation, and completion within three consecutive years from first registration. The project medal requires the highest project mark at first attempt; the Level III medal requires the highest Level III class GPA. Medal selection depends on other candidates, so this calculator cannot determine winners.</p></div>
+        </div>
+        <p class="mt-4 text-xs leading-5 text-gray-500">The individual course rows in Handbook Table 4.1 add up to 30 Level I GPA credits, although its printed total says 31. This calculator uses the listed course credits; Level II and the selected Level III plan each contribute 30, for 90 credits overall. Please confirm the Level I discrepancy and your official credit total with UCSC.</p>
+      </section>
+    </main>
+    <script type="module" src="/src/gpa-calculator.js"></script>
+  </body>
+</html>

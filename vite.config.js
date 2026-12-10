@@ -11,6 +11,8 @@ export default defineConfig({
             input: {
                 home: 'index.html',
                 exam: 'exam.html',
+                gpa: 'gpa.html',
+                mobile: 'mobile.html',
             },
         },
     },

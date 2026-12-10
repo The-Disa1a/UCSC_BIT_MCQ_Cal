@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#4f46e5" />
+    <title>Send images to BIT Exam Helper</title>
+    <link rel="stylesheet" href="/src/style.css">
+  </head>
+  <body class="min-h-screen bg-gray-100 p-4 font-sans text-gray-800">
+    <main class="mx-auto mt-6 w-full max-w-lg rounded-2xl border bg-white p-5 shadow-sm sm:mt-12 sm:p-8">
+      <a href="./index.html" class="text-sm font-bold text-indigo-700">UCSC BIT Exam Helper</a>
+      <h1 class="mt-4 text-2xl font-black text-gray-950">Send images to your computer</h1>
+      <p class="mt-2 text-sm leading-6 text-gray-600">Connect to the open image-upload panel, then take a photo or choose images. Images are compressed on this phone and sent directly to your computer.</p>
+      <p id="phone-transfer-status" class="mt-5 rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-900" role="status" aria-live="polite">Checking the QR link...</p>
+
+      <div class="mt-5 grid gap-3 sm:grid-cols-2">
+        <label class="cursor-pointer rounded-lg border bg-white px-4 py-3 text-center text-sm font-semibold text-gray-800 hover:bg-gray-50">
+          Take a photo
+          <input id="phone-camera-input" type="file" accept="image/*" capture="environment" class="sr-only">
+        </label>
+        <label class="cursor-pointer rounded-lg border bg-white px-4 py-3 text-center text-sm font-semibold text-gray-800 hover:bg-gray-50">
+          Choose images
+          <input id="phone-image-input" type="file" accept="image/*" multiple class="sr-only">
+        </label>
+      </div>
+      <ul id="phone-image-list" class="mt-4 space-y-2 text-sm text-gray-700"></ul>
+      <button id="phone-send-images" type="button" class="mt-4 w-full rounded-lg bg-indigo-600 px-4 py-3 font-bold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50" disabled>Send to computer</button>
+      <p class="mt-4 text-xs leading-5 text-gray-500">Both devices need an internet connection. Image data travels peer-to-peer; the free PeerJS service is used only to establish the connection. Some restrictive networks may block direct connections.</p>
+    </main>
+    <script type="module" src="/src/mobile.js"></script>
+  </body>
+</html>

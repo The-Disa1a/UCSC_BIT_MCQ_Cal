@@ -26,7 +26,10 @@
     <header class="mb-6 w-full max-w-7xl flex flex-col items-center border-b pb-6 transition-all duration-300">
       <div id="header-main" class="text-center flex flex-col items-center transition-all duration-300">
         <h1 class="text-4xl font-bold text-blue-600 tracking-tight">UCSC BIT Exam Helper</h1>
-        <a href="./index.html" class="mt-2 text-sm font-medium text-indigo-600 underline hover:text-indigo-800">Home</a>
+        <nav class="mt-2 flex gap-4 text-sm">
+          <a href="./index.html" class="font-medium text-indigo-600 underline hover:text-indigo-800">Home</a>
+          <a href="./gpa.html" class="font-medium text-indigo-600 underline hover:text-indigo-800">GPA Calculator 2025</a>
+        </nav>
         <div class="mt-3">
           <span id="paper-type-badge" class="px-4 py-1 bg-blue-100 text-blue-800 rounded-full text-sm font-medium hidden"></span>
         </div>
@@ -114,6 +117,7 @@
             <p class="text-sm font-semibold text-gray-800">Downloaded materials cache</p>
             <p class="mt-1 text-xs text-gray-500">Keeps downloaded course notes in this browser so they do not need to be fetched again.</p>
             <button id="clear-materials-cache" type="button" class="mt-2 rounded-lg border bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100">Clear materials cache</button>
+            <button id="clear-paper-cache" type="button" class="hidden mt-2 rounded-lg border bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100"></button>
           </div>
         </div>
         <h3 class="mt-4 text-lg font-bold text-gray-900">Gemini marking setup</h3>
@@ -162,6 +166,7 @@
       </div>
 
       <!-- Layout Wrapper added ID for dynamic control -->
+      <div id="paper-split-layout" class="mcq-split-layout">
       <div id="layout-wrapper" class="flex flex-col md:flex-row gap-8 w-full justify-center items-start">
           
         <div id="mcq-question-panel" class="w-full md:flex-grow flex flex-col items-center">
@@ -177,11 +182,6 @@
           </div>
         </div>
 
-        <div id="mcq-paper-resize" class="mcq-paper-resize hidden" role="separator" aria-label="Resize MCQ paper viewer" aria-orientation="vertical"></div>
-        <section id="mcq-paper-panel" class="mcq-paper-panel hidden min-w-0 rounded-xl border bg-gray-50">
-          <iframe id="mcq-paper-frame" title="MCQ question paper" class="mcq-paper-frame"></iframe>
-        </section>
-        
         <div id="action-container" class="hidden w-full md:w-80 flex-shrink-0 md:sticky md:top-6 bg-gray-50 p-6 rounded-xl border border-gray-200 shadow-sm transition-all duration-500 opacity-0 transform translate-y-4">
           
           <div class="flex gap-2">
@@ -221,7 +221,6 @@
                     </p>
                     <ul id="stat-partial-list" class="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-gray-600 font-mono"></ul>
                  </div>
-              </div>
             </div>
 
             <button id="retest-btn" class="mt-6 w-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold py-2.5 px-4 rounded-lg transition border border-indigo-200">
@@ -229,6 +228,19 @@
             </button>
           </div>
         </div>
+      </div>
+      </div>
+      <div id="mcq-paper-resize" class="mcq-paper-resize hidden" role="separator" aria-label="Resize MCQ paper viewer" aria-orientation="vertical"></div>
+      <section id="mcq-paper-panel" class="mcq-paper-panel hidden min-w-0 rounded-xl border bg-gray-50">
+        <div class="mcq-paper-toolbar">
+          <span class="truncate text-sm font-medium text-gray-700">Question paper</span>
+          <button id="mcq-paper-mirror" type="button" class="essay-viewer-button" aria-label="Move paper to left side" title="Move paper to left side">
+            <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg>
+          </button>
+        </div>
+        <iframe id="mcq-paper-frame" title="MCQ question paper" class="mcq-paper-frame"></iframe>
+      </section>
+      </div>
       </div>
     <section id="essay-workspace" class="hidden mt-8 w-full border-t pt-6">
       <div id="essay-progress" class="hidden mb-4 rounded-lg border border-indigo-100 bg-indigo-50 p-3" role="status" aria-live="polite">
@@ -242,14 +254,45 @@
         <section class="essay-paper-panel min-w-0 rounded-xl border bg-gray-50">
           <div class="essay-pdf-toolbar">
             <div class="essay-pdf-toolbar-controls flex flex-wrap items-center justify-center gap-2">
-              <button id="essay-add-text" type="button" class="essay-viewer-button" disabled>Add text</button>
-              <button id="essay-add-image" type="button" class="essay-viewer-button" disabled>Add image</button>
+              <button id="essay-add-text" type="button" class="essay-viewer-button" aria-label="Add text" title="Add text" disabled>
+                <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16M12 5v14m-4 0h8"/></svg>
+              </button>
+              <button id="essay-add-image" type="button" class="essay-viewer-button" aria-label="Add image" title="Add image" disabled>
+                <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg>
+              </button>
               <input id="essay-image-file" type="file" accept="image/png,image/jpeg,image/webp" multiple class="hidden">
+              <button id="essay-add-answers" type="button" class="essay-viewer-button">Add your answers</button>
+              <input id="essay-answer-files" type="file" accept="application/pdf,image/png,image/jpeg,image/webp,.pdf" multiple class="hidden">
+              <button id="essay-open-paper" type="button" class="essay-viewer-button">Open paper</button>
+              <input id="essay-open-paper-file" type="file" accept="application/pdf,.pdf" class="hidden">
+              <span id="essay-uploaded-answers-label" class="hidden text-xs text-gray-600" aria-live="polite"></span>
+              <span class="essay-toolbar-divider" aria-hidden="true"></span>
+              <button id="essay-draw-pen" type="button" class="essay-viewer-button essay-draw-tool" aria-label="Pen" title="Pen" disabled>
+                <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m4 20 4.5-1 10.8-10.8a2.1 2.1 0 0 0-3-3L5.5 16 4 20Z"/><path d="m14.8 6.7 3 3"/></svg>
+              </button>
+              <button id="essay-draw-highlight" type="button" class="essay-viewer-button essay-draw-tool" aria-label="Highlighter" title="Highlighter" disabled>
+                <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m4 15 9-9 6 6-9 9H4v-6Z"/><path d="m13 7 6 6M4 20h17"/></svg>
+              </button>
+              <button id="essay-draw-eraser" type="button" class="essay-viewer-button essay-draw-tool" aria-label="Eraser" title="Eraser" disabled>
+                <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m3 14 9-9a2 2 0 0 1 3 0l6 6a2 2 0 0 1 0 3l-6 6H8l-5-5a2 2 0 0 1 0-1Z"/><path d="m8 20 8-8"/></svg>
+              </button>
+              <label class="essay-drawing-setting" title="Drawing color">
+                <span class="sr-only">Drawing color</span>
+                <input id="essay-draw-color" type="color" value="#e11d48" aria-label="Drawing color">
+              </label>
+              <label class="essay-drawing-setting" title="Drawing size">
+                <span class="sr-only">Drawing size</span>
+                <input id="essay-draw-size" type="range" min="1" max="16" value="4" aria-label="Drawing size">
+              </label>
               <button id="essay-zoom-out" type="button" class="essay-viewer-button" aria-label="Zoom out">−</button>
               <span id="essay-zoom-label" class="min-w-12 text-center text-xs font-medium text-gray-700">70%</span>
               <button id="essay-zoom-in" type="button" class="essay-viewer-button" aria-label="Zoom in">+</button>
-              <button id="essay-zoom-fit" type="button" class="essay-viewer-button text-xs">Fit width</button>
-              <button id="essay-save-stitched-pdf" type="button" class="essay-viewer-button">Save answer sheet</button>
+              <button id="essay-zoom-fit" type="button" class="essay-viewer-button" aria-label="Fit to width" title="Fit to width">
+                <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7V4h3M20 7V4h-3M4 17v3h3m13-3v3h-3M7 12h10m-3-3 3 3-3 3"/></svg>
+              </button>
+              <button id="essay-save-stitched-pdf" type="button" class="essay-viewer-button" aria-label="Save PDF" title="Save PDF">
+                <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></svg>
+              </button>
               <span id="essay-page-indicator" class="text-xs text-gray-600">Page —</span>
             </div>
           </div>
@@ -298,6 +341,55 @@
       </div>
     </section>
     </main>
+
+    <div id="essay-image-upload-modal" class="hidden fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4" aria-hidden="true">
+      <section class="w-full max-w-3xl rounded-xl border bg-white p-5 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="essay-image-upload-title">
+        <div class="flex items-center justify-between gap-4">
+          <h2 id="essay-image-upload-title" class="text-lg font-bold text-gray-900">Add image to answer</h2>
+          <button id="essay-image-upload-close" type="button" class="rounded-lg p-2 text-gray-600 hover:bg-gray-100" aria-label="Close image upload">×</button>
+        </div>
+        <div class="mt-4 grid gap-5 md:grid-cols-[minmax(0,1fr)_250px]">
+          <div>
+            <label id="essay-image-dropzone" for="essay-image-file" class="flex min-h-40 cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 p-6 text-center text-sm text-gray-700">
+              <svg viewBox="0 0 24 24" class="mb-2 h-8 w-8 text-gray-500" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
+              <span class="font-semibold">Select or drag images here</span>
+              <span class="mt-1 text-xs text-gray-500">PNG, JPEG, or WebP. Multiple images are supported.</span>
+            </label>
+            <ul id="essay-image-upload-list" class="mt-3 max-h-32 space-y-1 overflow-y-auto text-sm text-gray-700"></ul>
+          </div>
+          <aside class="flex flex-col items-center rounded-lg border bg-gray-50 p-3 text-center">
+            <h3 class="text-sm font-bold text-gray-900">Send from your phone</h3>
+            <canvas id="essay-phone-image-qr" class="mt-2 h-[220px] w-[220px]" aria-label="QR code for sending images from a phone"></canvas>
+            <p id="essay-phone-image-status" class="mt-2 text-xs leading-5 text-gray-600" role="status" aria-live="polite">Starting a secure image session...</p>
+            <p class="mt-2 text-[11px] leading-4 text-gray-500">Images transfer directly between devices. Both need internet; some networks may block peer-to-peer connections.</p>
+          </aside>
+        </div>
+        <div class="mt-4 flex justify-end gap-2">
+          <button id="essay-image-upload-cancel" type="button" class="rounded-lg border px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Cancel</button>
+          <button id="essay-image-upload-add" type="button" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700" disabled>Add images</button>
+        </div>
+      </section>
+    </div>
+
+    <div id="essay-answer-upload-modal" class="hidden fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4" aria-hidden="true">
+      <section class="w-full max-w-xl rounded-xl border bg-white p-5 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="essay-answer-upload-title">
+        <div class="flex items-center justify-between gap-4">
+          <h2 id="essay-answer-upload-title" class="text-lg font-bold text-gray-900">Add your answers</h2>
+          <button id="essay-answer-upload-close" type="button" class="rounded-lg p-2 text-gray-600 hover:bg-gray-100" aria-label="Close answer upload">×</button>
+        </div>
+        <p class="mt-1 text-sm text-gray-600">Choose or drop the files containing your completed answers. These files will be sent instead of the open question paper.</p>
+        <label id="essay-answer-dropzone" for="essay-answer-files" class="mt-4 flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 p-6 text-center text-sm text-gray-700">
+          <svg viewBox="0 0 24 24" class="mb-2 h-8 w-8 text-gray-500" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
+          <span class="font-semibold">Select or drag answer files here</span>
+          <span class="mt-1 text-xs text-gray-500">PDF, PNG, JPEG, or WebP. Multiple files are supported.</span>
+        </label>
+        <ul id="essay-answer-upload-list" class="mt-3 max-h-32 space-y-1 overflow-y-auto text-sm text-gray-700"></ul>
+        <div class="mt-4 flex justify-end gap-2">
+          <button id="essay-answer-upload-cancel" type="button" class="rounded-lg border px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">Cancel</button>
+          <button id="essay-answer-upload-use" type="button" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Use these answers</button>
+        </div>
+      </section>
+    </div>
 
     <!-- Custom Paper Builder Modal -->
     <div id="builder-modal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
