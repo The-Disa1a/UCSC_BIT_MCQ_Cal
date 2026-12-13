@@ -163,7 +163,8 @@
     },
     "part_2": {
       "total_marks": 100,
-      "paper": "public/notes_papers/20-25sy/sem3/IT3306/PP/2024_P2.pdf"
+      "paper": "public/notes_papers/20-25sy/sem3/IT3306/PP/2024_P2.pdf",
+      "lect_ans": "public/notes_papers/20-25sy/sem3/IT3306/PP/2024_P2_Ans.pdf"
     }
   },
   "2025": {

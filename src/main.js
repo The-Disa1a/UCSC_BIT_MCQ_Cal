@@ -26,7 +26,7 @@ const mcqPaperResize = document.getElementById("mcq-paper-resize");
 const mcqPaperMirrorButton = document.getElementById("mcq-paper-mirror");
 const getGradeBtn = document.getElementById("get-grade-btn");
 const SCORE_CACHE_KEY = "saved_paper_scores";
-const MCQ_PAPER_CACHE_NAME = "ucsc-bit-paper-files-v1";
+const MCQ_PAPER_CACHE_NAME = "ucsc-bit-paper-files-v2";
 
 // Focus Mode DOM Elements
 const focusToggleBtn = document.getElementById("focus-toggle-btn");
