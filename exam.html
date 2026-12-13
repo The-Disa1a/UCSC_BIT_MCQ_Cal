@@ -230,13 +230,11 @@
         </div>
       </div>
       </div>
-      <div id="mcq-paper-resize" class="mcq-paper-resize hidden" role="separator" aria-label="Resize MCQ paper viewer" aria-orientation="vertical"></div>
+      <div id="mcq-paper-resize" class="mcq-paper-resize hidden" role="separator" tabindex="0" aria-label="Resize question paper viewer" aria-orientation="vertical" title="Drag to resize the question paper. Double-click to move it to the other side."></div>
       <section id="mcq-paper-panel" class="mcq-paper-panel hidden min-w-0 rounded-xl border bg-gray-50">
-        <div class="mcq-paper-toolbar">
-          <span class="truncate text-sm font-medium text-gray-700">Question paper</span>
-          <button id="mcq-paper-mirror" type="button" class="essay-viewer-button" aria-label="Move paper to left side" title="Move paper to left side">
-            <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg>
-          </button>
+        <div id="mcq-paper-loading" class="mcq-paper-loading hidden" role="status" aria-live="polite">
+          <span>Loading question paper…</span>
+          <div class="mcq-paper-progress" role="progressbar" aria-label="Loading part 1 question paper"></div>
         </div>
         <iframe id="mcq-paper-frame" title="MCQ question paper" class="mcq-paper-frame"></iframe>
       </section>
@@ -267,27 +265,13 @@
               <input id="essay-open-paper-file" type="file" accept="application/pdf,.pdf" class="hidden">
               <span id="essay-uploaded-answers-label" class="hidden text-xs text-gray-600" aria-live="polite"></span>
               <span class="essay-toolbar-divider" aria-hidden="true"></span>
-              <button id="essay-draw-pen" type="button" class="essay-viewer-button essay-draw-tool" aria-label="Pen" title="Pen" disabled>
-                <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m4 20 4.5-1 10.8-10.8a2.1 2.1 0 0 0-3-3L5.5 16 4 20Z"/><path d="m14.8 6.7 3 3"/></svg>
+              <button id="essay-drawing-panel-toggle" type="button" class="essay-viewer-button" aria-expanded="false" aria-controls="essay-drawing-panel" title="Drawing tools" disabled>
+                Drawing
               </button>
-              <button id="essay-draw-highlight" type="button" class="essay-viewer-button essay-draw-tool" aria-label="Highlighter" title="Highlighter" disabled>
-                <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m4 15 9-9 6 6-9 9H4v-6Z"/><path d="m13 7 6 6M4 20h17"/></svg>
-              </button>
-              <button id="essay-draw-eraser" type="button" class="essay-viewer-button essay-draw-tool" aria-label="Eraser" title="Eraser" disabled>
-                <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m3 14 9-9a2 2 0 0 1 3 0l6 6a2 2 0 0 1 0 3l-6 6H8l-5-5a2 2 0 0 1 0-1Z"/><path d="m8 20 8-8"/></svg>
-              </button>
-              <label class="essay-drawing-setting" title="Drawing color">
-                <span class="sr-only">Drawing color</span>
-                <input id="essay-draw-color" type="color" value="#e11d48" aria-label="Drawing color">
-              </label>
-              <label class="essay-drawing-setting" title="Drawing size">
-                <span class="sr-only">Drawing size</span>
-                <input id="essay-draw-size" type="range" min="1" max="16" value="4" aria-label="Drawing size">
-              </label>
               <button id="essay-zoom-out" type="button" class="essay-viewer-button" aria-label="Zoom out">−</button>
               <span id="essay-zoom-label" class="min-w-12 text-center text-xs font-medium text-gray-700">70%</span>
               <button id="essay-zoom-in" type="button" class="essay-viewer-button" aria-label="Zoom in">+</button>
-              <button id="essay-zoom-fit" type="button" class="essay-viewer-button" aria-label="Fit to width" title="Fit to width">
+              <button id="essay-zoom-fit" type="button" class="essay-viewer-button" aria-label="Fit page" title="Fit page">
                 <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7V4h3M20 7V4h-3M4 17v3h3m13-3v3h-3M7 12h10m-3-3 3 3-3 3"/></svg>
               </button>
               <button id="essay-save-stitched-pdf" type="button" class="essay-viewer-button" aria-label="Save PDF" title="Save PDF">
@@ -296,6 +280,34 @@
               <span id="essay-page-indicator" class="text-xs text-gray-600">Page —</span>
             </div>
           </div>
+          <aside id="essay-drawing-panel" class="essay-drawing-panel hidden" aria-label="Drawing tools">
+            <h3 class="text-sm font-semibold text-gray-800">Drawing tools</h3>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <button id="essay-draw-pen" type="button" class="essay-viewer-button essay-draw-tool" aria-label="Pen" title="Pen" disabled>Pen</button>
+              <button id="essay-draw-highlight" type="button" class="essay-viewer-button essay-draw-tool" aria-label="Highlighter" title="Highlighter" disabled>Highlight</button>
+              <button id="essay-draw-eraser" type="button" class="essay-viewer-button essay-draw-tool" aria-label="Eraser" title="Eraser" disabled>Eraser</button>
+            </div>
+            <p class="mt-3 text-xs font-medium text-gray-600">Color</p>
+            <div class="essay-drawing-colors mt-2" role="group" aria-label="Drawing colors">
+              <button type="button" data-drawing-color="#e11d48" aria-label="Red" title="Red" aria-pressed="true"></button>
+              <button type="button" data-drawing-color="#2563eb" aria-label="Blue" title="Blue"></button>
+              <button type="button" data-drawing-color="#16a34a" aria-label="Green" title="Green"></button>
+              <button type="button" data-drawing-color="#111827" aria-label="Black" title="Black"></button>
+              <button type="button" data-drawing-color="#f59e0b" aria-label="Orange" title="Orange"></button>
+            </div>
+            <label class="essay-drawing-setting mt-3 w-full justify-between gap-3 text-xs text-gray-600">
+              <span>Custom color</span>
+              <input id="essay-draw-color" type="color" value="#e11d48" aria-label="Custom drawing color">
+            </label>
+            <label class="essay-drawing-setting mt-3 w-full flex-col items-stretch gap-1 text-xs text-gray-600">
+              <span>Size</span>
+              <input id="essay-draw-size" type="range" min="1" max="16" value="4" aria-label="Drawing size">
+            </label>
+            <div class="mt-4 flex gap-2 border-t pt-3">
+              <button id="essay-drawing-undo" type="button" class="essay-viewer-button flex-1" disabled>Undo</button>
+              <button id="essay-drawing-clear" type="button" class="essay-viewer-button flex-1" disabled>Clear all</button>
+            </div>
+          </aside>
           <div id="essay-paper-placeholder" class="flex min-h-[30vh] items-center justify-center p-8 text-center text-sm text-gray-500">
             Select an essay paper to load its PDF.
           </div>

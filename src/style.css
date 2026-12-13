@@ -52,18 +52,13 @@
 .mcq-split-active .mcq-paper-panel {
   grid-column: 3;
   width: 100%;
+  position: relative;
   overflow: hidden;
 }
 
-.mcq-paper-toolbar {
-  display: flex;
-  min-height: 42px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  border-bottom: 1px solid #d1d5db;
-  background: #f3f4f6;
-  padding: 4px 10px;
+.mcq-part1-focused .mcq-paper-panel {
+  height: 100vh;
+  height: 100dvh;
 }
 
 .mcq-paper-frame {
@@ -75,12 +70,55 @@
   background: #e5e7eb;
 }
 
+.mcq-part1-focused .mcq-paper-frame {
+  height: 100%;
+  min-height: 0;
+}
+
+.mcq-paper-loading {
+  position: absolute;
+  z-index: 1;
+  inset: 12px 12px auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #c7d2fe;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 94%);
+  padding: 8px 12px;
+  color: #374151;
+  font-size: 13px;
+}
+
+.mcq-paper-loading.hidden {
+  display: none;
+}
+
+.mcq-paper-progress {
+  height: 5px;
+  flex: 1;
+  overflow: hidden;
+  border-radius: 5px;
+  background: #e0e7ff;
+}
+
+.mcq-paper-progress::after {
+  display: block;
+  width: 35%;
+  height: 100%;
+  border-radius: inherit;
+  background: #4f46e5;
+  animation: essay-progress-indeterminate 1.5s ease-in-out infinite;
+  content: "";
+}
+
 .mcq-paper-resize {
   grid-column: 2;
   align-self: stretch;
   min-height: 420px;
   cursor: col-resize;
   touch-action: none;
+  outline-offset: 2px;
 }
 
 .mcq-paper-resize::after {
@@ -160,10 +198,45 @@
 }
 
 .essay-paper-panel {
+  position: relative;
   grid-column: 1;
   width: min(100%, 70vw);
   margin-inline: auto;
   overflow: visible;
+}
+
+.essay-paper-loading {
+  position: sticky;
+  z-index: 4;
+  top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px;
+  border: 1px solid #c7d2fe;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 94%);
+  padding: 8px 12px;
+  color: #374151;
+  font-size: 13px;
+}
+
+.essay-paper-progress {
+  height: 5px;
+  flex: 1;
+  overflow: hidden;
+  border-radius: 5px;
+  background: #e0e7ff;
+}
+
+.essay-paper-progress::after {
+  display: block;
+  width: 35%;
+  height: 100%;
+  border-radius: inherit;
+  background: #4f46e5;
+  animation: essay-progress-indeterminate 1.5s ease-in-out infinite;
+  content: "";
 }
 
 .essay-tools-panel {
@@ -226,6 +299,48 @@
   align-items: center;
 }
 
+.essay-drawing-panel {
+  position: absolute;
+  z-index: 5;
+  top: 56px;
+  right: 12px;
+  width: min(240px, calc(100% - 24px));
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #fff;
+  padding: 14px;
+  box-shadow: 0 8px 24px rgb(15 23 42 / 20%);
+}
+
+.essay-drawing-panel.hidden {
+  display: none;
+}
+
+.essay-drawing-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.essay-drawing-colors button {
+  width: 26px;
+  height: 26px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--drawing-color);
+  box-shadow: 0 0 0 1px #9ca3af;
+}
+
+.essay-drawing-colors button[data-drawing-color="#e11d48"] { --drawing-color: #e11d48; }
+.essay-drawing-colors button[data-drawing-color="#2563eb"] { --drawing-color: #2563eb; }
+.essay-drawing-colors button[data-drawing-color="#16a34a"] { --drawing-color: #16a34a; }
+.essay-drawing-colors button[data-drawing-color="#111827"] { --drawing-color: #111827; }
+.essay-drawing-colors button[data-drawing-color="#f59e0b"] { --drawing-color: #f59e0b; }
+
+.essay-drawing-colors button[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px #4f46e5;
+}
+
 .essay-drawing-setting input[type="color"] {
   width: 32px;
   height: 28px;
@@ -237,7 +352,7 @@
 }
 
 .essay-drawing-setting input[type="range"] {
-  width: 68px;
+  width: 100%;
   accent-color: #4f46e5;
 }
 
@@ -591,9 +706,22 @@ html[data-theme="dark"] .essay-pdf-toolbar {
   background-color: #1f2937;
 }
 
-html[data-theme="dark"] .mcq-paper-toolbar {
-  border-color: #374151;
-  background-color: #1f2937;
+html[data-theme="dark"] .essay-drawing-panel {
+border-color: #4b5563;
+background-color: #1f2937;
+color: #e5e7eb;
+}
+
+html[data-theme="dark"] .essay-paper-loading {
+  border-color: #4b5563;
+  background-color: rgb(31 41 55 / 94%);
+  color: #e5e7eb;
+}
+
+html[data-theme="dark"] .mcq-paper-loading {
+border-color: #4b5563;
+background-color: rgb(31 41 55 / 94%);
+color: #e5e7eb;
 }
 
 html[data-theme="dark"] #essay-image-upload-modal section,

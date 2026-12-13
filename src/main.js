@@ -1,4 +1,5 @@
 import { fetchPapersMeta, fetchPaperDetails } from "./api.js";
+import { MCQ_PAPER_CACHE_NAME } from "./paper-cache.js";
 
 // DOM Elements
 const semesterSelect = document.getElementById("semester-select");
@@ -22,11 +23,11 @@ const layoutWrapper = document.getElementById("layout-wrapper");
 const paperSplitLayout = document.getElementById("paper-split-layout");
 const mcqPaperPanel = document.getElementById("mcq-paper-panel");
 const mcqPaperFrame = document.getElementById("mcq-paper-frame");
+const mcqPaperLoading = document.getElementById("mcq-paper-loading");
 const mcqPaperResize = document.getElementById("mcq-paper-resize");
-const mcqPaperMirrorButton = document.getElementById("mcq-paper-mirror");
 const getGradeBtn = document.getElementById("get-grade-btn");
 const SCORE_CACHE_KEY = "saved_paper_scores";
-const MCQ_PAPER_CACHE_NAME = "ucsc-bit-paper-files-v2";
+const PAPER_CACHE_VERSION_KEY = "ucsc-bit-paper-cache-version";
 
 // Focus Mode DOM Elements
 const focusToggleBtn = document.getElementById("focus-toggle-btn");
@@ -103,6 +104,7 @@ let hasTimerStartedOnce = false;
 async function init() {
   papersData = await fetchPapersMeta();
   if (!papersData) return alert("Failed to load metadata!");
+  await ensurePaperCacheVersion();
 
   semesterSelect.addEventListener("change", (e) => {
     subjectDataLoadVersion++;
@@ -275,6 +277,7 @@ async function init() {
     if (isTimerRunning) updateTimerUI();
   });
   window.addEventListener("essay-timer-start", startTimerOnFirstActivity);
+  window.addEventListener("essay-part-activity", startTimerOnFirstActivity);
   window.addEventListener("essay-timer-stop", stopTimer);
   window.addEventListener("essay-results-ready", event => {
     essayScoreResult = Number(event.detail);
@@ -527,8 +530,34 @@ async function init() {
     window.addEventListener("pointercancel", stop, { once: true });
   });
 
-  mcqPaperMirrorButton.addEventListener("click", () => {
+  mcqPaperResize.addEventListener("dblclick", event => {
+    event.preventDefault();
     setMcqPaperSide(paperSplitLayout.dataset.paperSide === "left" ? "right" : "left");
+  });
+  mcqPaperResize.addEventListener("keydown", event => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      setMcqPaperSide(paperSplitLayout.dataset.paperSide === "left" ? "right" : "left");
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      const direction = event.key === "ArrowRight" ? 1 : -1;
+      const currentRatio = Number(paperSplitLayout.dataset.paperSplit || "56");
+      setMcqSplitRatio(currentRatio + direction * 3);
+    }
+  });
+
+  mcqPaperFrame.addEventListener("load", () => {
+    mcqPaperLoading.classList.add("hidden");
+    try {
+      const frameWindow = mcqPaperFrame.contentWindow;
+      if (frameWindow) {
+        frameWindow.addEventListener("scroll", startTimerOnFirstActivity, true);
+        frameWindow.addEventListener("wheel", startTimerOnFirstActivity, { passive: true, capture: true });
+        frameWindow.addEventListener("touchmove", startTimerOnFirstActivity, { passive: true, capture: true });
+      }
+    } catch (error) {
+      showToastMessage(`The timer could not detect scrolling in the part 1 viewer: ${error.message}`);
+    }
   });
 
   document.getElementById("mcq-pdf-disabled").addEventListener("change", event => {
@@ -818,6 +847,22 @@ function setupTimer(timeStr) {
     timerWrapper.classList.remove("hidden");
 }
 
+async function ensurePaperCacheVersion() {
+  try {
+    if (localStorage.getItem(PAPER_CACHE_VERSION_KEY) === MCQ_PAPER_CACHE_NAME) return;
+    if ("caches" in window) {
+      const cacheNames = await window.caches.keys();
+      const paperCaches = cacheNames.filter(name => name.startsWith("ucsc-bit-paper-files-v"));
+      for (const name of paperCaches) {
+        await window.caches.delete(name);
+      }
+    }
+    localStorage.setItem(PAPER_CACHE_VERSION_KEY, MCQ_PAPER_CACHE_NAME);
+  } catch (error) {
+    showToastMessage(`Saved question papers could not be refreshed: ${error.message}`);
+  }
+}
+
 function getPart1Data(yearData) {
     return yearData && yearData.part_1 ? yearData.part_1 : yearData;
 }
@@ -830,12 +875,13 @@ function renderMcqPaper(yearData) {
     mcqPaperPanel.classList.toggle("hidden", !showViewer);
     mcqPaperResize.classList.toggle("hidden", !showViewer);
     if (!showViewer) {
+        mcqPaperLoading.classList.add("hidden");
         mcqPaperLoadVersion++;
         if (mcqPaperObjectUrl) URL.revokeObjectURL(mcqPaperObjectUrl);
         mcqPaperObjectUrl = null;
         mcqPaperFrame.removeAttribute("src");
         delete mcqPaperFrame.dataset.sourceUrl;
-        paperSplitLayout.classList.remove("mcq-split-active", "mcq-paper-left");
+        paperSplitLayout.classList.remove("mcq-split-active", "mcq-paper-left", "mcq-part1-focused");
         paperSplitLayout.style.gridTemplateColumns = "";
         delete paperSplitLayout.dataset.paperSplit;
         delete paperSplitLayout.dataset.paperSide;
@@ -851,15 +897,17 @@ function renderMcqPaper(yearData) {
         delete mcqPaperFrame.dataset.sourceUrl;
         mcqPaperPanel.classList.add("hidden");
         mcqPaperResize.classList.add("hidden");
+        paperSplitLayout.classList.remove("mcq-part1-focused");
         showToastMessage("The MCQ question paper path is invalid.");
         return;
     }
     const paperUrl = `${import.meta.env.BASE_URL}${segments.map(encodeURIComponent).join("/")}`;
     if (mcqPaperFrame.dataset.sourceUrl !== paperUrl) {
         mcqPaperFrame.dataset.sourceUrl = paperUrl;
+        mcqPaperLoading.classList.remove("hidden");
         loadMcqPaper(paperUrl);
     }
-    paperSplitLayout.classList.add("mcq-split-active");
+    paperSplitLayout.classList.add("mcq-split-active", "mcq-part1-focused");
     setMcqPaperSide("right");
     setMcqSplitRatio(56);
 }
@@ -899,6 +947,7 @@ async function loadMcqPaper(paperUrl) {
   } catch (error) {
     if (loadVersion === mcqPaperLoadVersion) {
       mcqPaperFrame.removeAttribute("src");
+      mcqPaperLoading.classList.add("hidden");
       showToastMessage(`Could not open the MCQ question paper: ${error.message}`);
     }
   }
@@ -917,8 +966,7 @@ function updateGradeButton() {
 function setMcqPaperSide(side) {
   paperSplitLayout.dataset.paperSide = side;
   paperSplitLayout.classList.toggle("mcq-paper-left", side === "left");
-  mcqPaperMirrorButton.setAttribute("aria-label", `Move paper to ${side === "left" ? "right" : "left"} side`);
-  mcqPaperMirrorButton.title = `Move paper to ${side === "left" ? "right" : "left"} side`;
+  mcqPaperResize.setAttribute("aria-label", `Resize question paper viewer. Double-click to move it to the ${side === "left" ? "right" : "left"} side.`);
   setMcqSplitRatio(Number(paperSplitLayout.dataset.paperSplit || "56"));
 }
 

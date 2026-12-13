@@ -1,5 +1,6 @@
 import { fetchPapersMeta } from "./api.js";
 import { startPhoneImageReceiver } from "./phone-transfer.js";
+import { MCQ_PAPER_CACHE_NAME } from "./paper-cache.js";
 
 const DB_NAME = "ucsc-bit-exam-helper";
 const DB_VERSION = 1;
@@ -66,8 +67,12 @@ const answerUploadUseButton = document.getElementById("essay-answer-upload-use")
 const penButton = document.getElementById("essay-draw-pen");
 const highlighterButton = document.getElementById("essay-draw-highlight");
 const eraserButton = document.getElementById("essay-draw-eraser");
+const drawingPanelToggleButton = document.getElementById("essay-drawing-panel-toggle");
+const drawingPanel = document.getElementById("essay-drawing-panel");
 const drawingColorInput = document.getElementById("essay-draw-color");
 const drawingSizeInput = document.getElementById("essay-draw-size");
+const drawingUndoButton = document.getElementById("essay-drawing-undo");
+const drawingClearButton = document.getElementById("essay-drawing-clear");
 const clearPaperCacheButton = document.getElementById("clear-paper-cache");
 const zoomOutButton = document.getElementById("essay-zoom-out");
 const zoomInButton = document.getElementById("essay-zoom-in");
@@ -597,7 +602,7 @@ function publicFileUrl(value) {
   return url.href;
 }
 
-async function getRemoteFile(sourceUrl, fallbackMimeType) {
+async function getRemoteFile(sourceUrl, fallbackMimeType, cacheName = NOTE_CACHE_NAME) {
   const url = publicFileUrl(sourceUrl);
   if (remoteFileCache.has(url)) return remoteFileCache.get(url);
 
@@ -606,7 +611,7 @@ async function getRemoteFile(sourceUrl, fallbackMimeType) {
     let cache = null;
     if ("caches" in window) {
       try {
-        cache = await window.caches.open(NOTE_CACHE_NAME);
+        cache = await window.caches.open(cacheName);
         response = await cache.match(url);
       } catch (error) {
         showStatus(`The downloaded materials cache is unavailable: ${error.message}`, "error");
@@ -768,6 +773,8 @@ function resetPaperPreview() {
   pendingAnswerFiles = [];
   updateUploadedAnswersLabel();
   setDrawingMode(null);
+  drawingPanel.classList.add("hidden");
+  drawingPanelToggleButton.setAttribute("aria-expanded", "false");
   answerOverlays.forEach(item => {
     if (item.objectUrl) URL.revokeObjectURL(item.objectUrl);
   });
@@ -778,9 +785,13 @@ function resetPaperPreview() {
   paperPlaceholder.textContent = "Select an essay paper to load its PDF.";
   addTextButton.disabled = true;
   addImageButton.disabled = true;
+  drawingPanelToggleButton.disabled = true;
   penButton.disabled = true;
   highlighterButton.disabled = true;
   eraserButton.disabled = true;
+  drawingPanelToggleButton.disabled = true;
+  drawingUndoButton.disabled = true;
+  drawingClearButton.disabled = true;
   zoomOutButton.disabled = true;
   zoomInButton.disabled = true;
   zoomFitButton.disabled = true;
@@ -796,6 +807,9 @@ async function showPaperPreview(file) {
   answerOverlays.length = 0;
   drawings.length = 0;
   setDrawingMode(null);
+  drawingPanelToggleButton.disabled = true;
+  drawingPanel.classList.add("hidden");
+  drawingPanelToggleButton.setAttribute("aria-expanded", "false");
   const renderVersion = ++pdfRenderVersion;
   addTextButton.disabled = true;
   addImageButton.disabled = true;
@@ -809,10 +823,7 @@ async function showPaperPreview(file) {
   paperPreview.classList.remove("hidden");
   paperPlaceholder.classList.add("hidden");
 
-  const loadingMessage = document.createElement("p");
-  loadingMessage.className = "p-8 text-center text-sm text-gray-600";
-  loadingMessage.textContent = "Loading PDF...";
-  paperPreview.appendChild(loadingMessage);
+  paperPreview.appendChild(createPaperProgressIndicator("Preparing part 2 paper..."));
 
   const pdfjsLib = await loadPdfJs();
   const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
@@ -829,6 +840,8 @@ async function showPaperPreview(file) {
 async function renderPdfPages(renderVersion = ++pdfRenderVersion) {
   if (!pdfDocument || renderVersion !== pdfRenderVersion) return;
   paperPreview.replaceChildren();
+  const progressIndicator = createPaperProgressIndicator("Rendering part 2 paper...");
+  paperPreview.appendChild(progressIndicator);
   const deviceScale = Math.min(window.devicePixelRatio || 1, 2);
   const pageLayers = new Map();
   for (let pageNumber = 1; pageNumber <= pdfDocument.numPages; pageNumber++) {
@@ -873,8 +886,10 @@ async function renderPdfPages(renderVersion = ++pdfRenderVersion) {
     if (layer) renderAnswerOverlay(item, layer);
   });
   if (renderVersion === pdfRenderVersion) {
+    progressIndicator.remove();
     addTextButton.disabled = false;
     addImageButton.disabled = false;
+    drawingPanelToggleButton.disabled = false;
     penButton.disabled = false;
     highlighterButton.disabled = false;
     eraserButton.disabled = false;
@@ -884,7 +899,23 @@ async function renderPdfPages(renderVersion = ++pdfRenderVersion) {
     updateDeveloperVisibility();
     zoomLabel.textContent = `${Math.round(pdfZoom * 100)}%`;
     updateActivePdfPage();
+    updateDrawingHistoryButtons();
   }
+}
+
+function createPaperProgressIndicator(message) {
+  const loading = document.createElement("div");
+  loading.className = "essay-paper-loading";
+  loading.setAttribute("role", "status");
+  loading.setAttribute("aria-live", "polite");
+  const label = document.createElement("span");
+  label.textContent = message;
+  const bar = document.createElement("div");
+  bar.className = "essay-paper-progress";
+  bar.setAttribute("role", "progressbar");
+  bar.setAttribute("aria-label", "Loading part 2 question paper");
+  loading.append(label, bar);
+  return loading;
 }
 
 function updateActivePdfPage() {
@@ -924,6 +955,36 @@ function setDrawingMode(mode) {
     [highlighterButton, mode === "highlight"],
     [eraserButton, mode === "eraser"]
   ].forEach(([button, active]) => button.setAttribute("aria-pressed", String(active)));
+  if (mode) {
+    drawingPanel.classList.remove("hidden");
+    drawingPanelToggleButton.setAttribute("aria-expanded", "true");
+  }
+}
+
+function updateDrawingHistoryButtons() {
+  const hasDrawings = drawings.length > 0;
+  drawingUndoButton.disabled = !hasDrawings;
+  drawingClearButton.disabled = !hasDrawings;
+}
+
+function redrawAllDrawings() {
+  paperPreview.querySelectorAll(".essay-drawing-canvas").forEach(canvas => {
+    renderDrawings(canvas, Number(canvas.dataset.pageNumber));
+  });
+  updateDrawingHistoryButtons();
+  invalidateAnsweredPdf();
+}
+
+function undoDrawing() {
+  if (!drawings.length) return;
+  drawings.pop();
+  redrawAllDrawings();
+}
+
+function clearDrawings() {
+  if (!drawings.length) return;
+  drawings.length = 0;
+  redrawAllDrawings();
 }
 
 function renderDrawings(canvas, pageNumber) {
@@ -993,6 +1054,7 @@ function beginDrawing(event, canvas) {
       drawings.splice(hit, 1);
       invalidateAnsweredPdf();
       renderDrawings(canvas, Number(canvas.dataset.pageNumber));
+      updateDrawingHistoryButtons();
     }
     return;
   }
@@ -1018,6 +1080,7 @@ function beginDrawing(event, canvas) {
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", stop);
     window.removeEventListener("pointercancel", stop);
+    updateDrawingHistoryButtons();
     invalidateAnsweredPdf();
   };
   window.addEventListener("pointermove", onMove);
@@ -1037,17 +1100,33 @@ function startOverlayInteraction(item, element, event, mode) {
     width: item.width,
     height: item.height,
     pointerX: event.clientX,
-    pointerY: event.clientY
+    pointerY: event.clientY,
+    grabX: event.clientX - (pageBounds.left + item.x * pageBounds.width),
+    grabY: event.clientY - (pageBounds.top + item.y * pageBounds.height)
   };
 
   captureTarget.setPointerCapture(event.pointerId);
   const onMove = moveEvent => {
-    const deltaX = (moveEvent.clientX - start.pointerX) / pageBounds.width;
-    const deltaY = (moveEvent.clientY - start.pointerY) / pageBounds.height;
     if (mode === "move") {
-      item.x = Math.min(1 - item.width, Math.max(0, start.x + deltaX));
-      item.y = Math.min(1 - item.height, Math.max(0, start.y + deltaY));
+      const pointedPages = document.elementsFromPoint(moveEvent.clientX, moveEvent.clientY)
+        .map(pointedElement => pointedElement.closest(".essay-pdf-page"))
+        .filter(Boolean);
+      const targetPage = pointedPages.find(page =>
+        Number(page.dataset.pageNumber) !== item.pageNumber
+      ) || pointedPages[0];
+      const targetLayer = targetPage && targetPage.querySelector(".essay-pdf-overlay");
+      if (targetPage && targetLayer && paperPreview.contains(targetPage)) {
+        const targetBounds = targetPage.getBoundingClientRect();
+        item.pageNumber = Number(targetPage.dataset.pageNumber);
+        item.x = Math.min(1 - item.width, Math.max(0,
+          (moveEvent.clientX - targetBounds.left - start.grabX) / targetBounds.width));
+        item.y = Math.min(1 - item.height, Math.max(0,
+          (moveEvent.clientY - targetBounds.top - start.grabY) / targetBounds.height));
+        if (element.parentElement !== targetLayer) targetLayer.appendChild(element);
+      }
     } else {
+      const deltaX = (moveEvent.clientX - start.pointerX) / pageBounds.width;
+      const deltaY = (moveEvent.clientY - start.pointerY) / pageBounds.height;
       item.width = Math.min(1 - start.x, Math.max(0.06, start.width + deltaX));
       item.height = Math.min(1 - start.y, Math.max(0.04, start.height + deltaY));
     }
@@ -1158,19 +1237,19 @@ function createAnswerOverlay(type, file = null) {
     x: (visibleFocus.x - visibleFocus.bounds.left) / visibleFocus.bounds.width,
     y: (visibleFocus.y - visibleFocus.bounds.top) / visibleFocus.bounds.height
   };
-  const overlayCount = answerOverlays.filter(item => item.pageNumber === pageNumber).length;
-  const offset = (overlayCount % 6) * 0.025;
   const width = type === "text" ? 0.48 : 0.4;
   const height = type === "text" ? 0.18 : 0.3;
   const textBox = type === "text";
+  const overlayWidth = textBox ? 0.307374 : width;
+  const overlayHeight = textBox ? 0.0908559 : height;
   const item = {
     id: nextOverlayId++,
     type,
     pageNumber,
-    x: textBox ? 0.193605 : Math.min(1 - width, Math.max(0, focusedPage.x - width / 2 + offset)),
-    y: textBox ? 0.644321 : Math.min(1 - height, Math.max(0, focusedPage.y - height / 2 + offset)),
-    width: textBox ? 0.307374 : width,
-    height: textBox ? 0.0908559 : height,
+    x: Math.min(1 - overlayWidth, Math.max(0, focusedPage.x - overlayWidth / 2)),
+    y: Math.min(1 - overlayHeight, Math.max(0, focusedPage.y - overlayHeight / 2)),
+    width: overlayWidth,
+    height: overlayHeight,
     text: "",
     file,
     objectUrl: file ? URL.createObjectURL(file) : null
@@ -1456,7 +1535,10 @@ async function selectEssayPaper(selection) {
   }
 
   try {
-    const file = await getRemoteFile(paperUrl, "application/pdf");
+    paperPreview.replaceChildren(createPaperProgressIndicator("Downloading part 2 paper..."));
+    paperPreview.classList.remove("hidden");
+    paperPlaceholder.classList.add("hidden");
+    const file = await getRemoteFile(paperUrl, "application/pdf", MCQ_PAPER_CACHE_NAME);
     if (loadVersion !== paperLoadVersion) return;
     paperFile = file;
     await showPaperPreview(file);
@@ -2276,6 +2358,26 @@ openPaperFileInput.addEventListener("change", async () => {
 penButton.addEventListener("click", () => setDrawingMode(drawingMode === "pen" ? null : "pen"));
 highlighterButton.addEventListener("click", () => setDrawingMode(drawingMode === "highlight" ? null : "highlight"));
 eraserButton.addEventListener("click", () => setDrawingMode(drawingMode === "eraser" ? null : "eraser"));
+drawingPanelToggleButton.addEventListener("click", () => {
+  const isOpening = drawingPanel.classList.contains("hidden");
+  drawingPanel.classList.toggle("hidden", !isOpening);
+  drawingPanelToggleButton.setAttribute("aria-expanded", String(isOpening));
+  if (isOpening && !drawingMode) setDrawingMode("pen");
+  if (!isOpening) setDrawingMode(null);
+});
+drawingPanel.addEventListener("click", event => {
+  const colorButton = event.target instanceof Element
+    ? event.target.closest("[data-drawing-color]")
+    : null;
+  if (!colorButton) return;
+  drawingColor = colorButton.dataset.drawingColor;
+  drawingColorInput.value = drawingColor;
+  drawingPanel.querySelectorAll("[data-drawing-color]").forEach(button => {
+    button.setAttribute("aria-pressed", String(button === colorButton));
+  });
+});
+drawingUndoButton.addEventListener("click", undoDrawing);
+drawingClearButton.addEventListener("click", clearDrawings);
 drawingColorInput.addEventListener("input", () => {
   drawingColor = drawingColorInput.value;
 });
@@ -2347,7 +2449,7 @@ function setEssayColumnRatio(ratio) {
 
 async function changePdfZoom(nextZoom) {
   if (!pdfDocument) return;
-  pdfZoom = Math.min(2.5, Math.max(0.5, nextZoom));
+  pdfZoom = Math.min(2.5, Math.max(0.1, nextZoom));
   const pageToKeepVisible = currentPdfPage;
   const renderVersion = ++pdfRenderVersion;
   await renderPdfPages(renderVersion);
@@ -2358,7 +2460,14 @@ async function changePdfZoom(nextZoom) {
 
 zoomOutButton.addEventListener("click", () => changePdfZoom(pdfZoom - 0.1));
 zoomInButton.addEventListener("click", () => changePdfZoom(pdfZoom + 0.1));
-zoomFitButton.addEventListener("click", () => changePdfZoom(1));
+zoomFitButton.addEventListener("click", async () => {
+  if (!pdfDocument) return;
+  const page = await pdfDocument.getPage(currentPdfPage);
+  const viewport = page.getViewport({ scale: 1 });
+  const fitWidth = Math.max(0.1, paperPreview.clientWidth - 36) / viewport.width;
+  const fitHeight = Math.max(0.1, paperPreview.clientHeight - 36) / viewport.height;
+  await changePdfZoom(Math.min(fitWidth, fitHeight) / fitWidth);
+});
 
 viewerResizeHandle.addEventListener("pointerdown", event => {
   if ((!developerModeEnabled && resultsPanel.classList.contains("hidden")) || window.innerWidth < 768) return;
